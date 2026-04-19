@@ -1,0 +1,52 @@
+version: "3.8"
+
+services:
+  unbound:
+    image: mvance/unbound:latest
+    container_name: stealth-unbound
+    restart: unless-stopped
+    ports:
+      - "5335:53/udp"
+      - "5335:53/tcp"
+    volumes:
+      - ./unbound/unbound.conf:/opt/unbound/etc/unbound/unbound.conf:ro
+    networks:
+      dns-net:
+        ipv4_address: 10.0.0.11
+
+  adguard:
+    image: adguard/adguardhome:latest
+    container_name: stealth-adguard
+    restart: unless-stopped
+    ports:
+      - "3000:3000/tcp" # Kurulum (Web Installer)
+      - "8080:80/tcp"   # Kurulum sonrası Web arayüzü kontrolü
+    volumes:
+      - ./adguard/work:/opt/adguardhome/work
+      - ./adguard/conf:/opt/adguardhome/conf
+    networks:
+      dns-net:
+        ipv4_address: 10.0.0.10
+
+  nginx:
+    image: nginx:alpine
+    container_name: stealth-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80/tcp"
+      - "443:443/tcp"
+    volumes:
+      - ./nginx/conf.d:/etc/nginx/conf.d
+      - ./nginx/certs:/etc/nginx/certs:ro
+    depends_on:
+      - adguard
+    networks:
+      dns-net:
+        ipv4_address: 10.0.0.12
+
+networks:
+  dns-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.0.0.0/24
